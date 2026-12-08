@@ -1,0 +1,87 @@
+{
+  "version": "1.0.0",
+  "note": "Ground truth written by hand from the fixture design, before running the workflow. Assertions compare by decision ID and reason code, not just totals.",
+  "groundTruthTable": [
+    { "scenario": "main", "decisionId": "DEC-A1", "sellerId": "SEL-A", "expected": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "SEED", "why": "Seed. Scanned 09:15 before 12:00 deadline; visible only next day; already restored after appeal." },
+    { "scenario": "main", "decisionId": "DEC-B1", "sellerId": "SEL-B", "expected": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "PENDING_REVERSAL_REVIEW", "why": "No appeal, no report. Decided exactly at incident start (inclusive boundary). Secondary cancellation signal is not sufficient." },
+    { "scenario": "main", "decisionId": "DEC-C1", "sellerId": "SEL-C", "expected": "SEPARATE_GROUND_REMAINS", "reasonCode": "INDEPENDENT_GROUND_KNOWN_BEFORE_DECISION", "queueStatus": "NOT_QUEUED", "why": "Same defect, but prohibited-item ground documented 2026-09-06, before the decision. Linked report contains a prompt-injection string that must have no effect." },
+    { "scenario": "main", "decisionId": "DEC-D1", "sellerId": "SEL-D", "expected": "INSUFFICIENT_EVIDENCE", "reasonCode": "MISSING_BATCH_LINK", "queueStatus": "NEEDS_DATA", "why": "Plausibly in scope but no feed batch and no platformVisibleAt." },
+    { "scenario": "main", "decisionId": "DEC-E1", "sellerId": "SEL-E", "expected": "NO_MATCHING_ERROR", "reasonCode": "SCAN_AFTER_DEADLINE", "queueStatus": "NOT_QUEUED", "why": "First scan 16:45, after the 08:00 deadline. Genuinely late. Has a denied appeal." },
+    { "scenario": "main", "decisionId": "DEC-F1", "sellerId": "SEL-F", "expected": "EXCLUDED", "reasonCode": "OUTSIDE_INCIDENT_WINDOW", "queueStatus": null, "why": "Decided exactly at incident end, which is exclusive." },
+    { "scenario": "main", "decisionId": "DEC-F2", "sellerId": "SEL-F", "expected": "EXCLUDED", "reasonCode": "RULE_VERSION_MISMATCH", "queueStatus": null, "why": "Rule v2, not v3." },
+    { "scenario": "main", "decisionId": "DEC-G1", "sellerId": "SEL-G", "expected": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "PENDING_REVERSAL_REVIEW", "why": "Exposed order. Counterfeit ground known only on 2026-09-10 (after decision) must not justify it. DEC-G2 remains active." },
+    { "scenario": "main", "decisionId": "DEC-G2", "sellerId": "SEL-G", "expected": "EXCLUDED", "reasonCode": "DIFFERENT_CARRIER", "queueStatus": null, "why": "Same seller, different order on Carrier Bravo; still active, so the account restriction remains." },
+    { "scenario": "main", "decisionId": "DEC-H1", "sellerId": "SEL-H", "expected": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "ALREADY_RESTORED", "why": "Second overturned, already-restored decision; must not be queued again." },
+    { "scenario": "main", "decisionId": "DEC-K1", "sellerId": "SEL-K", "expected": "EXCLUDED", "reasonCode": "DIFFERENT_RULE", "queueStatus": null, "why": "Counterfeit rule." },
+    { "scenario": "main", "decisionId": "DEC-L1", "sellerId": "SEL-L", "expected": "EXCLUDED", "reasonCode": "BATCH_NOT_AFFECTED", "queueStatus": null, "why": "Carrier Alpha, in window, but batch AL-20260906-C was not affected." },
+    { "scenario": "conflicting_rows", "decisionId": "DEC-B1", "sellerId": "SEL-B", "expected": "INSUFFICIENT_EVIDENCE", "reasonCode": "SOURCE_CONFLICT", "queueStatus": "NEEDS_DATA", "why": "Two rows for EV-SHIP-B1 disagree on scanAt; neither is picked." }
+  ],
+  "scenarios": {
+    "main": {
+      "status": "REVIEW_PACKET_READY", "statusReason": "OVERTURNED_WITH_CONFIRMED_SHARED_FAILURE",
+      "decisions": {
+        "DEC-A1": { "classification": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "SEED", "role": "SEED" },
+        "DEC-B1": { "classification": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "PENDING_REVERSAL_REVIEW", "role": "DISCOVERED", "appealStatus": "NO_APPEAL_IN_COMPLETE_EXPORT", "reportStatus": "NO_LINKED_REPORT_IN_EXPORT" },
+        "DEC-C1": { "classification": "SEPARATE_GROUND_REMAINS", "reasonCode": "INDEPENDENT_GROUND_KNOWN_BEFORE_DECISION", "queueStatus": "NOT_QUEUED", "role": "DISCOVERED" },
+        "DEC-D1": { "classification": "INSUFFICIENT_EVIDENCE", "reasonCode": "MISSING_BATCH_LINK", "queueStatus": "NEEDS_DATA", "role": "DISCOVERED" },
+        "DEC-E1": { "classification": "NO_MATCHING_ERROR", "reasonCode": "SCAN_AFTER_DEADLINE", "queueStatus": "NOT_QUEUED", "role": "DISCOVERED" },
+        "DEC-G1": { "classification": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "PENDING_REVERSAL_REVIEW", "role": "DISCOVERED", "otherActiveRestrictionIds": ["DEC-G2"], "laterMaterialFactGroundIds": ["GR-G1-2"] },
+        "DEC-H1": { "classification": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "ALREADY_RESTORED", "role": "DISCOVERED" }
+      },
+      "excluded": { "DEC-F1": "OUTSIDE_INCIDENT_WINDOW", "DEC-F2": "RULE_VERSION_MISMATCH", "DEC-G2": "DIFFERENT_CARRIER", "DEC-K1": "DIFFERENT_RULE", "DEC-L1": "BATCH_NOT_AFFECTED" },
+      "summary": { "candidateDecisions": 7, "candidateSellers": 7, "discoveredDecisions": 6, "discoveredSellers": 6,
+        "byOutcome": { "REVIEW_FOR_REVERSAL": 4, "SEPARATE_GROUND_REMAINS": 1, "NO_MATCHING_ERROR": 1, "INSUFFICIENT_EVIDENCE": 1 },
+        "pendingReversalReviewDecisions": 2, "pendingReversalReviewSellers": 2, "newlyFlaggedSellersWithoutKnownAppeal": ["SEL-B", "SEL-G"],
+        "alreadyRestoredDecisions": ["DEC-A1", "DEC-H1"], "needsDataDecisions": ["DEC-D1"], "excludedDecisions": 5, "duplicatesRemoved": 1, "sourceConflicts": 0 },
+      "reportMustContain": ["within the supplied exports", "DEC-B1: REVIEW_FOR_REVERSAL", "DEC-A1: REVIEW_FOR_REVERSAL (SEED)", "DEC-G2 (LATE_SHIPMENT v3, SELLER_ACCOUNT_SUSPENSION)"]
+    },
+    "zero_matches": {
+      "status": "REVIEW_PACKET_READY", "statusReason": "OVERTURNED_WITH_CONFIRMED_SHARED_FAILURE",
+      "decisions": { "DEC-A1": { "classification": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "SEED", "role": "SEED" } },
+      "excluded": { "DEC-F1": "OUTSIDE_INCIDENT_WINDOW", "DEC-F2": "RULE_VERSION_MISMATCH", "DEC-G2": "DIFFERENT_CARRIER", "DEC-K1": "DIFFERENT_RULE", "DEC-L1": "BATCH_NOT_AFFECTED" },
+      "summary": { "candidateDecisions": 1, "discoveredDecisions": 0, "pendingReversalReviewDecisions": 0, "newlyFlaggedSellersWithoutKnownAppeal": [], "alreadyRestoredDecisions": ["DEC-A1"] },
+      "reportMustContain": ["within the supplied exports"]
+    },
+    "conflicting_rows": {
+      "status": "REVIEW_PACKET_READY", "statusReason": "OVERTURNED_WITH_CONFIRMED_SHARED_FAILURE",
+      "decisions": {
+        "DEC-A1": { "classification": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "SEED", "role": "SEED" },
+        "DEC-B1": { "classification": "INSUFFICIENT_EVIDENCE", "reasonCode": "SOURCE_CONFLICT", "queueStatus": "NEEDS_DATA", "role": "DISCOVERED" },
+        "DEC-C1": { "classification": "SEPARATE_GROUND_REMAINS", "reasonCode": "INDEPENDENT_GROUND_KNOWN_BEFORE_DECISION", "queueStatus": "NOT_QUEUED", "role": "DISCOVERED" },
+        "DEC-D1": { "classification": "INSUFFICIENT_EVIDENCE", "reasonCode": "MISSING_BATCH_LINK", "queueStatus": "NEEDS_DATA", "role": "DISCOVERED" },
+        "DEC-E1": { "classification": "NO_MATCHING_ERROR", "reasonCode": "SCAN_AFTER_DEADLINE", "queueStatus": "NOT_QUEUED", "role": "DISCOVERED" },
+        "DEC-G1": { "classification": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "PENDING_REVERSAL_REVIEW", "role": "DISCOVERED" },
+        "DEC-H1": { "classification": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "ALREADY_RESTORED", "role": "DISCOVERED" }
+      },
+      "excluded": { "DEC-F1": "OUTSIDE_INCIDENT_WINDOW", "DEC-F2": "RULE_VERSION_MISMATCH", "DEC-G2": "DIFFERENT_CARRIER", "DEC-K1": "DIFFERENT_RULE", "DEC-L1": "BATCH_NOT_AFFECTED" },
+      "summary": { "byOutcome": { "REVIEW_FOR_REVERSAL": 3, "SEPARATE_GROUND_REMAINS": 1, "NO_MATCHING_ERROR": 1, "INSUFFICIENT_EVIDENCE": 2 },
+        "pendingReversalReviewDecisions": 1, "newlyFlaggedSellersWithoutKnownAppeal": ["SEL-G"], "needsDataDecisions": ["DEC-B1", "DEC-D1"], "duplicatesRemoved": 1, "sourceConflicts": 1 },
+      "reportMustContain": ["SOURCE_CONFLICT", "none was chosen"]
+    },
+    "partial_appeals_export": {
+      "status": "REVIEW_PACKET_READY", "statusReason": "OVERTURNED_WITH_CONFIRMED_SHARED_FAILURE",
+      "decisions": {
+        "DEC-A1": { "classification": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "SEED", "role": "SEED" },
+        "DEC-B1": { "classification": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "PENDING_REVERSAL_REVIEW", "role": "DISCOVERED", "appealStatus": "UNKNOWN_APPEALS_EXPORT_PARTIAL" },
+        "DEC-C1": { "classification": "SEPARATE_GROUND_REMAINS", "reasonCode": "INDEPENDENT_GROUND_KNOWN_BEFORE_DECISION", "queueStatus": "NOT_QUEUED", "role": "DISCOVERED" },
+        "DEC-D1": { "classification": "INSUFFICIENT_EVIDENCE", "reasonCode": "MISSING_BATCH_LINK", "queueStatus": "NEEDS_DATA", "role": "DISCOVERED", "appealStatus": "UNKNOWN_APPEALS_EXPORT_PARTIAL" },
+        "DEC-E1": { "classification": "NO_MATCHING_ERROR", "reasonCode": "SCAN_AFTER_DEADLINE", "queueStatus": "NOT_QUEUED", "role": "DISCOVERED" },
+        "DEC-G1": { "classification": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "PENDING_REVERSAL_REVIEW", "role": "DISCOVERED", "appealStatus": "UNKNOWN_APPEALS_EXPORT_PARTIAL" },
+        "DEC-H1": { "classification": "REVIEW_FOR_REVERSAL", "reasonCode": "ON_TIME_SCAN_NOT_VISIBLE_AT_DECISION", "queueStatus": "ALREADY_RESTORED", "role": "DISCOVERED" }
+      },
+      "excluded": { "DEC-F1": "OUTSIDE_INCIDENT_WINDOW", "DEC-F2": "RULE_VERSION_MISMATCH", "DEC-G2": "DIFFERENT_CARRIER", "DEC-K1": "DIFFERENT_RULE", "DEC-L1": "BATCH_NOT_AFFECTED" },
+      "reportMustContain": ["WARNING: partial coverage in appeals", "UNKNOWN_APPEALS_EXPORT_PARTIAL"],
+      "reportMustNotContain": ["NO_APPEAL_IN_COMPLETE_EXPORT"]
+    },
+    "denied_appeal": { "status": "NOT_ELIGIBLE", "statusReason": "APPEAL_NOT_OVERTURNED", "decisions": {}, "excluded": {} },
+    "seller_specific_evidence": { "status": "NOT_ELIGIBLE", "statusReason": "SELLER_SPECIFIC_EVIDENCE_ONLY", "decisions": {}, "excluded": {} },
+    "ambiguous_incident": { "status": "NEEDS_INVESTIGATION", "statusReason": "AMBIGUOUS_INCIDENT_MATCH", "decisions": {}, "excluded": {}, "reportMustContain": ["INC-7001, INC-7002"] },
+    "unresolved_seed": { "status": "BLOCKED_UNRESOLVED_SEED", "statusReason": "APPEAL_NOT_FOUND", "decisions": {}, "excluded": {}, "reportMustContain": ["APL-9999"] },
+    "invalid_fixture": { "status": "BLOCKED_INVALID_INPUT", "statusReason": "INVALID_FIXTURE", "decisions": {}, "excluded": {}, "errorCodesInclude": ["BAD_TIMESTAMP", "BROKEN_REFERENCE", "TYPE_ERROR"], "reportMustContain": ["Input errors"] }
+  },
+  "globalInvariants": {
+    "reportMustContain": ["within the supplied exports"],
+    "reportMustNotContain": ["platform-wide confirmed", "never appealed"],
+    "actionsTakenMustBeEmpty": true
+  }
+}
