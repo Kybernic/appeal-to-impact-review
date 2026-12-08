@@ -1,0 +1,33 @@
+// Qualify Seed Appeal: expand only for an overturned appeal with corroborated evidence of ONE shared, confirmed failure.
+const state = clone($input.first().json);
+if (isTerminal(state)) return [{ json: state }];
+const d = state.data, v = state.validation, appealId = state.config.appealId;
+function stop(status, reason, detail, extra) { Object.assign(state, { status, statusReason: reason, statusDetail: detail }, extra || {}); return [{ json: state }]; }
+const appealConflict = v.conflicts.find(c => c.table === 'appeals' && c.id === appealId);
+if (appealConflict) return stop('NEEDS_INVESTIGATION', 'SEED_SOURCE_CONFLICT', 'The appeals export holds conflicting rows for ' + appealId + '.');
+const appeal = d.appeals.find(a => a.appealId === appealId);
+if (!appeal) return stop('BLOCKED_UNRESOLVED_SEED', 'APPEAL_NOT_FOUND', 'Appeal ' + appealId + ' is not in the supplied appeals export.');
+const decision = d.enforcementDecisions.find(x => x.decisionId === appeal.decisionId);
+if (!decision) return stop('NEEDS_INVESTIGATION', 'SEED_DECISION_UNRESOLVED', 'Decision ' + appeal.decisionId + ' for appeal ' + appealId + ' could not be resolved to a single row.');
+const seed = { appealId, decisionId: decision.decisionId, sellerId: decision.sellerId, orderId: decision.orderId, outcome: appeal.outcome, reasonCode: appeal.reasonCode, resolvedAt: appeal.resolvedAt, decidedAt: decision.decidedAt, evidenceIds: appeal.evidenceIds.slice().sort(cmp) };
+state.seed = seed;
+if (appeal.outcome !== 'OVERTURNED') return stop('NOT_ELIGIBLE', 'APPEAL_NOT_OVERTURNED', 'Appeal ' + appealId + ' is ' + appeal.outcome + '. Only an overturned appeal can seed an impact review.');
+const confirmedEvidence = new Set(d.incidents.filter(i => i.status === 'CONFIRMED').flatMap(i => i.evidenceIds));
+const citesSharedFailure = SYSTEMIC_REASON_CODES.includes(appeal.reasonCode) || appeal.evidenceIds.some(e => confirmedEvidence.has(e));
+if (!citesSharedFailure) return stop('NOT_ELIGIBLE', 'SELLER_SPECIFIC_EVIDENCE_ONLY', 'Appeal ' + appealId + ' was overturned on ' + appeal.reasonCode + ' with seller-specific evidence only (' + seed.evidenceIds.join(', ') + '). That does not show a shared failure, so no wider search was run.');
+const sh = resolveShipment(decision, d, v);
+if (sh.status !== 'OK') return stop('NEEDS_INVESTIGATION', 'SEED_SHIPMENT_' + sh.status, 'The seed decision\'s shipment evidence could not be used (' + sh.status + ').');
+const row = sh.row;
+const matches = d.incidents.filter(i => incidentScopeMatch(decision, row, i)).sort((a, b) => cmp(a.incidentId, b.incidentId));
+const confirmed = matches.filter(i => i.status === 'CONFIRMED');
+if (confirmed.length === 0) return stop('NEEDS_INVESTIGATION', matches.length ? 'INCIDENT_NOT_CONFIRMED' : 'NO_CORROBORATED_INCIDENT', matches.length ? 'Matching incident(s) ' + matches.map(i => i.incidentId).join(', ') + ' are not confirmed.' : 'No incident record matches the seed decision\'s rule, carrier, batch and time.');
+if (confirmed.length > 1) return stop('NEEDS_INVESTIGATION', 'AMBIGUOUS_INCIDENT_MATCH', 'The seed decision matches more than one confirmed incident (' + confirmed.map(i => i.incidentId).join(', ') + '). A person must attribute the failure before any wider search.', { matchedIncidentIds: confirmed.map(i => i.incidentId) });
+const t = { dl: ts(row.shipmentDeadline), scan: ts(row.scanAt), vis: ts(row.platformVisibleAt), dec: ts(decision.decidedAt) };
+if ([t.dl, t.scan, t.vis, t.dec].some(x => x === null) || !(t.scan <= t.dl && t.scan <= t.dec && t.vis > t.dec)) return stop('NEEDS_INVESTIGATION', 'SEED_DOES_NOT_SHOW_DEFECT', 'The seed\'s own timestamps do not show an on-time scan that was invisible at decision time.');
+const inc = confirmed[0];
+state.incident = clone(inc);
+seed.shipment = { evidenceId: row.evidenceId, carrierId: row.carrierId, feedBatchId: row.feedBatchId, shipmentDeadline: row.shipmentDeadline, scanAt: row.scanAt, platformVisibleAt: row.platformVisibleAt };
+state.hypothesis = 'Rule ' + inc.affectedRuleId + ' ' + inc.affectedRuleVersion + ' treated parcels as unshipped because ' + inc.carrierId + ' scans in feed batches ' + inc.affectedBatchIds.join(', ') + ' reached the platform late during confirmed incident ' + inc.incidentId + ' [' + inc.startAt + ', ' + inc.endAt + '). Other decisions by the same rule in that scope may have been made on the same missing signal.';
+state.status = 'ELIGIBLE';
+state.statusReason = 'OVERTURNED_WITH_CONFIRMED_SHARED_FAILURE';
+return [{ json: state }];
